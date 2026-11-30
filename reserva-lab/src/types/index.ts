@@ -41,6 +41,7 @@ export interface Item {
   is_available?: boolean;
   category_id: string;
   category?: Category;
+  image?: { updated_at: string } | null;
 }
 
 export interface Loan {

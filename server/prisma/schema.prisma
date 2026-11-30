@@ -49,8 +49,18 @@ model Item {
   category_id    String
   category       Category            @relation(fields: [category_id], references: [id])
 
+  image          ItemImage?
   reservations   Reservation[]
   maintenance    MaintenanceRecord[]
+}
+
+model ItemImage {
+  item_id    String   @id
+  data       Bytes
+  mime_type  String   @default("image/png")
+  updated_at DateTime @updatedAt
+
+  item       Item     @relation(fields: [item_id], references: [id], onDelete: Cascade)
 }
 
 model Reservation {

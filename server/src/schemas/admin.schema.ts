@@ -152,3 +152,9 @@ export const getLoansHistorySchema = z.object({
     user_email: z.string().trim().optional(),
   }),
 });
+
+export const itemImageParamsSchema = z.object({
+  params: z.object({
+    id: z.string().uuid('ID de equipamento inválido'),
+  }),
+});

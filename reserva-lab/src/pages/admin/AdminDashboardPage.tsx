@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { formatDurationSummary } from '../../utils/dateFormat';
 import { api } from '../../services/api';
 import { getApiErrorMessage } from '../../services/errors';
+import { ItemImageInput } from '../../components/ItemImageInput';
+import { getUploadedImageUrl } from '../../utils/itemMedia';
 
 type Tab = 'operacional' | 'analise_pedidos' | 'equipamentos' | 'regras_usuarios' | 'historico';
 
@@ -28,6 +30,7 @@ interface Item {
   is_active: boolean;
   category_id: string;
   category: Category;
+  image?: { updated_at: string } | null;
   maintenance?: Array<{ id: string; description: string; start_date: string; end_date?: string | null }>;
 }
 
@@ -125,13 +128,16 @@ export const AdminDashboardPage: React.FC = () => {
   const [newItemName, setNewItemName] = useState<string>('');
   const [newItemPatrimony, setNewItemPatrimony] = useState<string>('');
   const [newItemCategory, setNewItemCategory] = useState<string>('');
+  const [newItemImage, setNewItemImage] = useState<File | null>(null);
+  const [editItemImage, setEditItemImage] = useState<File | null>(null);
+  const [editItemRemoveImage, setEditItemRemoveImage] = useState<boolean>(false);
 
   const [newCatModal, setNewCatModal] = useState<boolean>(false);
   const [newCatName, setNewCatName] = useState<string>('');
   const [newCatDesc, setNewCatDesc] = useState<string>('');
 
   // Modais de Edição
-  const [editItemModal, setEditItemModal] = useState<{ id: string; name: string; category_id: string } | null>(null);
+  const [editItemModal, setEditItemModal] = useState<{ id: string; name: string; category_id: string; image_url: string | null } | null>(null);
   const [editCatModal, setEditCatModal] = useState<{ id: string; name: string; description: string } | null>(null);
 
   // Modal de Manutenção
@@ -348,18 +354,35 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const uploadItemImage = (itemId: string, file: File) =>
+    api.put(`/api/admin/items/${itemId}/image`, file, { headers: { 'Content-Type': 'image/png' } });
+
   const handleCreateItem = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await api.post('/api/admin/items', {
+      const res = await api.post('/api/admin/items', {
         name: newItemName,
         patrimony_code: newItemPatrimony,
         category_id: newItemCategory,
       });
+      if (newItemImage) {
+        try {
+          await uploadItemImage(res.data.item.id, newItemImage);
+        } catch (imgErr: unknown) {
+          showFeedback(`Equipamento cadastrado, mas a imagem falhou: ${getApiErrorMessage(imgErr, 'erro no envio')}`, 'error');
+          setNewItemModal(false);
+          setNewItemName('');
+          setNewItemPatrimony('');
+          setNewItemImage(null);
+          loadEquipamentos();
+          return;
+        }
+      }
       showFeedback('Equipamento cadastrado com sucesso!', 'success');
       setNewItemModal(false);
       setNewItemName('');
       setNewItemPatrimony('');
+      setNewItemImage(null);
       loadEquipamentos();
     } catch (err: unknown) {
       showFeedback(getApiErrorMessage(err, 'Erro ao cadastrar equipamento'), 'error');
@@ -374,6 +397,11 @@ export const AdminDashboardPage: React.FC = () => {
         name: editItemModal.name,
         category_id: editItemModal.category_id,
       });
+      if (editItemImage) {
+        await uploadItemImage(editItemModal.id, editItemImage);
+      } else if (editItemRemoveImage && editItemModal.image_url) {
+        await api.delete(`/api/admin/items/${editItemModal.id}/image`);
+      }
       showFeedback('Equipamento atualizado com sucesso!', 'success');
       setEditItemModal(null);
       loadEquipamentos();
@@ -1234,7 +1262,7 @@ export const AdminDashboardPage: React.FC = () => {
                               type="button"
                               className="btn btn-outline"
                               style={{ padding: '0.25rem 0.5rem', fontSize: '0.8rem' }}
-                              onClick={() => setEditItemModal({ id: it.id, name: it.name, category_id: it.category_id })}
+                              onClick={() => { setEditItemImage(null); setEditItemRemoveImage(false); setEditItemModal({ id: it.id, name: it.name, category_id: it.category_id, image_url: getUploadedImageUrl(it) }); }}
                             >
                               Editar
                             </button>
@@ -1556,6 +1584,10 @@ export const AdminDashboardPage: React.FC = () => {
                   style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border)' }}
                 />
               </div>
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>Imagem (PNG):</label>
+                <ItemImageInput file={newItemImage} onChange={setNewItemImage} onError={(m) => showFeedback(m, 'error')} />
+              </div>
               <div style={{ marginBottom: '1.5rem' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>Categoria:</label>
                 <select
@@ -1593,6 +1625,21 @@ export const AdminDashboardPage: React.FC = () => {
                   required
                   style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border)' }}
                 />
+              </div>
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>Imagem (PNG):</label>
+                <ItemImageInput
+                  file={editItemImage}
+                  currentUrl={editItemRemoveImage ? null : editItemModal.image_url}
+                  onChange={(f) => { setEditItemImage(f); if (f) setEditItemRemoveImage(false); }}
+                  onError={(m) => showFeedback(m, 'error')}
+                />
+                {editItemModal.image_url && !editItemImage && (
+                  <label style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontSize: '0.8rem', marginTop: '0.5rem' }}>
+                    <input type="checkbox" checked={editItemRemoveImage} onChange={(e) => setEditItemRemoveImage(e.target.checked)} />
+                    Remover imagem atual
+                  </label>
+                )}
               </div>
               <div style={{ marginBottom: '1.5rem' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>Categoria:</label>

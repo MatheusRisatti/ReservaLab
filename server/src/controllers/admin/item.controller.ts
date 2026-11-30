@@ -7,6 +7,7 @@ export async function listAdminItems(_req: Request, res: Response): Promise<void
     orderBy: { name: 'asc' },
     include: {
       category: true,
+      image: { select: { updated_at: true } },
       maintenance: {
         where: { end_date: null },
       },
@@ -47,6 +48,7 @@ export async function createItem(req: Request, res: Response): Promise<void> {
     },
     include: {
       category: true,
+      image: { select: { updated_at: true } },
     },
   });
 
@@ -86,6 +88,7 @@ export async function updateItem(req: Request, res: Response): Promise<void> {
     },
     include: {
       category: true,
+      image: { select: { updated_at: true } },
     },
   });
 
@@ -126,6 +129,7 @@ export async function updateItemQuantity(req: Request, res: Response): Promise<v
     data: { quantity },
     include: {
       category: true,
+      image: { select: { updated_at: true } },
     },
   });
 
@@ -150,8 +154,56 @@ export async function toggleItemStatus(req: Request, res: Response): Promise<voi
     data: { is_active },
     include: {
       category: true,
+      image: { select: { updated_at: true } },
     },
   });
 
   res.status(200).json({ item: updatedItem });
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+export async function uploadItemImage(req: Request, res: Response): Promise<void> {
+  const { id } = req.params;
+  const body = req.body as unknown;
+
+  if (!Buffer.isBuffer(body) || body.length === 0) {
+    res.status(400).json({ error: 'Envie um arquivo PNG (Content-Type: image/png)' });
+    return;
+  }
+
+  // Confere a assinatura real do arquivo, pois o Content-Type pode ser forjado
+  if (body.length < PNG_SIGNATURE.length || !body.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
+    res.status(400).json({ error: 'O arquivo enviado não é um PNG válido' });
+    return;
+  }
+
+  const item = await prisma.item.findUnique({ where: { id } });
+
+  if (!item) {
+    res.status(404).json({ error: 'Equipamento não encontrado' });
+    return;
+  }
+
+  const image = await prisma.itemImage.upsert({
+    where: { item_id: id },
+    create: { item_id: id, data: body, mime_type: 'image/png' },
+    update: { data: body, mime_type: 'image/png' },
+    select: { updated_at: true },
+  });
+
+  res.status(200).json({ image });
+}
+
+export async function deleteItemImage(req: Request, res: Response): Promise<void> {
+  const { id } = req.params;
+
+  const deleted = await prisma.itemImage.deleteMany({ where: { item_id: id } });
+
+  if (deleted.count === 0) {
+    res.status(404).json({ error: 'Este equipamento não possui imagem' });
+    return;
+  }
+
+  res.status(204).send();
 }

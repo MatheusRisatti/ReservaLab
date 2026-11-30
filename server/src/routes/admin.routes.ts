@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { Role } from '@prisma/client';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { roleMiddleware } from '../middlewares/role.middleware.js';
@@ -17,6 +17,8 @@ import {
   createItem,
   updateItem,
   updateItemQuantity,
+  uploadItemImage,
+  deleteItemImage,
   toggleItemStatus,
 } from '../controllers/admin/item.controller.js';
 
@@ -57,6 +59,7 @@ import {
   updateItemSchema,
   updateItemQuantitySchema,
   toggleItemStatusSchema,
+  itemImageParamsSchema,
   createMaintenanceSchema,
   concludeMaintenanceSchema,
   pickupLoanSchema,
@@ -85,6 +88,13 @@ adminRouter.post('/items', validate(createItemSchema), asyncHandler(createItem))
 adminRouter.put('/items/:id', validate(updateItemSchema), asyncHandler(updateItem));
 adminRouter.patch('/items/:id/quantity', validate(updateItemQuantitySchema), asyncHandler(updateItemQuantity));
 adminRouter.patch('/items/:id/status', validate(toggleItemStatusSchema), asyncHandler(toggleItemStatus));
+adminRouter.put(
+  '/items/:id/image',
+  validate(itemImageParamsSchema),
+  express.raw({ type: 'image/png', limit: '2mb' }),
+  asyncHandler(uploadItemImage)
+);
+adminRouter.delete('/items/:id/image', validate(itemImageParamsSchema), asyncHandler(deleteItemImage));
 
 // Manutenção
 adminRouter.post('/items/:id/maintenance', validate(createMaintenanceSchema), asyncHandler(createMaintenance));

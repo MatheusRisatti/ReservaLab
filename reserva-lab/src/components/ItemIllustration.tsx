@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Item } from '../types';
-import { getItemPhoto } from '../utils/itemMedia';
+import { getItemPhoto, getUploadedImageUrl } from '../utils/itemMedia';
 
 type Kind = 'laptop' | 'projector' | 'camera' | 'microphone' | 'tripod' | 'generic';
 
@@ -78,6 +78,10 @@ const drawings: Record<Kind, React.ReactNode> = {
 };
 
 export const ItemIllustration: React.FC<{ item: Item }> = ({ item }) => {
+  const uploaded = getUploadedImageUrl(item);
+  if (uploaded) {
+    return <img className="item-photo" src={uploaded} alt={item.name} />;
+  }
   const photo = getItemPhoto(item);
   if (photo) {
     const lightPhoto = photo.replace('.png', '-light.png');

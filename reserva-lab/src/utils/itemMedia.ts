@@ -1,4 +1,5 @@
 import type { Item } from '../types';
+import { api } from '../services/api';
 
 const ITEM_PHOTOS: Array<[RegExp, string]> = [
   [/alpha\s*a6400/i, '/items/camera-sony-a6400.png?v=3'],
@@ -13,4 +14,11 @@ const ITEM_PHOTOS: Array<[RegExp, string]> = [
 
 export function getItemPhoto(item: Item): string | null {
   return ITEM_PHOTOS.find(([pattern]) => pattern.test(item.name))?.[1] ?? null;
+}
+
+/** URL da imagem enviada pelo administrador (guardada no banco), ou null se o item não tiver. */
+export function getUploadedImageUrl(item: { id: string; image?: { updated_at: string } | null }): string | null {
+  if (!item.image) return null;
+  const base = api.defaults.baseURL ?? '';
+  return `${base}/api/items/${item.id}/image?v=${encodeURIComponent(item.image.updated_at)}`;
 }

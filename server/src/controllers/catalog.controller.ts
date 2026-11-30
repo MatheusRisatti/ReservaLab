@@ -122,6 +122,7 @@ export async function listItems(
       },
       include: {
         category: true,
+        image: { select: { updated_at: true } },
         reservations: {
           where: reservationWhere,
           select: { id: true },
@@ -174,6 +175,33 @@ export async function listItems(
     );
 
     res.status(200).json({ items });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getItemImage(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { id } = req.params;
+
+    if (!UUID_REGEX.test(id)) {
+      throw new AppError('ID de equipamento inválido', 400);
+    }
+
+    const image = await prisma.itemImage.findUnique({ where: { item_id: id } });
+
+    if (!image) {
+      throw new AppError('Imagem não encontrada', 404);
+    }
+
+    // A URL do front inclui ?v=<updated_at>, então o navegador pode manter em cache até a imagem mudar
+    res.setHeader('Content-Type', image.mime_type);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.status(200).send(Buffer.from(image.data));
   } catch (error) {
     next(error);
   }
